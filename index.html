@@ -586,8 +586,9 @@
     </button>
   </div>
 
-  <!-- Optional local MP3 (place your file at assets/bgm.mp3) -->
-  <audio id="bgm-audio" src="assets/bgm.mp3" loop preload="none"></audio>
+  <!-- Hidden Official YouTube IFrame Player Host (HAN SARA - I'M YOUR CHRISTMAS PRESENT) -->
+  <div id="yt-bgm-host" aria-hidden="true" style="position:fixed;width:1px;height:1px;opacity:0.001;pointer-events:none;bottom:0;left:0;overflow:hidden;z-index:-1;"></div>
+  <script src="https://www.youtube.com/iframe_api" async></script>
 
   <script type="importmap">
     {
@@ -654,11 +655,16 @@
     const rng = mulberry32(20261224);
 
     // =========================================================================
-    // 2. AUDIO MANAGER (assets/bgm.mp3 with Warm Christmas Music-Box Fallback)
+    // 2. AUDIO MANAGER (YouTube IFrame API: Rd2vmaHyjxw + Music-Box Fallback)
     // =========================================================================
+    const YT_VIDEO_ID = 'Rd2vmaHyjxw';
+
     class SoundManager {
       constructor() {
-        this.audioEl = document.getElementById('bgm-audio');
+        this.ytPlayer = null;
+        this.ytReady = false;
+        this.pendingPlay = false;
+        this.fallbackTimer = null;
         this.isMuted = false;
         this.isStarted = false;
         this.usingFallback = false;
@@ -696,25 +702,127 @@
           [N.D5, 2 * beat, G7], [N.D5, 1 * beat], [N.B4, 3 * beat, G7],
           [N.C5, 2 * beat, C], [N.C5, 1 * beat], [N.G4, 4.5 * beat, C]
         ];
+
+        this.initYouTube();
       }
 
-      async start() {
+      initYouTube() {
+        const createPlayer = () => {
+          if (this.ytPlayer || !window.YT || !window.YT.Player) return;
+          const playerVars = {
+            autoplay: 0,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            rel: 0,
+            loop: 1,
+            playlist: YT_VIDEO_ID
+          };
+          if (window.location.protocol !== 'file:') {
+            playerVars.origin = window.location.origin;
+          }
+          try {
+            this.ytPlayer = new window.YT.Player('yt-bgm-host', {
+              width: '1',
+              height: '1',
+              videoId: YT_VIDEO_ID,
+              playerVars,
+              events: {
+                onReady: () => {
+                  this.ytReady = true;
+                  if (this.fallbackTimer) {
+                    clearTimeout(this.fallbackTimer);
+                    this.fallbackTimer = null;
+                  }
+                  if (this.pendingPlay && !this.isMuted && !this.usingFallback) {
+                    this.pendingPlay = false;
+                    try {
+                      this.ytPlayer.unMute();
+                      this.ytPlayer.setVolume(70);
+                      this.ytPlayer.playVideo();
+                    } catch {}
+                  }
+                },
+                onStateChange: (event) => {
+                  if (event.data === window.YT.PlayerState.ENDED && !this.isMuted && !this.usingFallback) {
+                    try {
+                      event.target.seekTo(0);
+                      event.target.playVideo();
+                    } catch {}
+                  }
+                },
+                onError: () => {
+                  this.switchToFallback();
+                }
+              }
+            });
+          } catch {
+            this.switchToFallback();
+          }
+        };
+
+        if (window.YT && window.YT.Player) {
+          createPlayer();
+        } else {
+          const prevReady = window.onYouTubeIframeAPIReady;
+          window.onYouTubeIframeAPIReady = () => {
+            if (typeof prevReady === 'function') prevReady();
+            createPlayer();
+          };
+        }
+      }
+
+      switchToFallback() {
+        if (this.usingFallback) return;
+        this.usingFallback = true;
+        this.pendingPlay = false;
+        if (this.fallbackTimer) {
+          clearTimeout(this.fallbackTimer);
+          this.fallbackTimer = null;
+        }
+        if (this.isStarted) {
+          this.startSynth();
+          if (this.isMuted && this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+          }
+        }
+        this.updateUI();
+      }
+
+      start() {
+        // Call synchronously inside click/tap handler so iOS Safari allows playback
         if (this.isStarted) return;
         this.isStarted = true;
         this.isMuted = false;
 
-        try {
-          this.audioEl.volume = 0.55;
-          await this.audioEl.play();
-          this.usingFallback = false;
-        } catch {
-          this.usingFallback = true;
+        if (this.usingFallback) {
           this.startSynth();
+        } else if (this.ytReady && this.ytPlayer) {
+          try {
+            this.ytPlayer.unMute();
+            this.ytPlayer.setVolume(70);
+            this.ytPlayer.playVideo();
+          } catch {
+            this.switchToFallback();
+          }
+        } else {
+          this.pendingPlay = true;
+          this.fallbackTimer = setTimeout(() => {
+            if (!this.ytReady && !this.usingFallback) {
+              this.switchToFallback();
+            }
+          }, 7000);
         }
         this.updateUI();
       }
 
       startSynth() {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended' && !this.isMuted) this.ctx.resume();
+          return;
+        }
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         this.ctx = new AudioCtx();
@@ -808,8 +916,16 @@
           if (this.masterGain) {
             this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.24, this.ctx.currentTime, 0.08);
           }
-        } else {
-          this.audioEl.muted = this.isMuted;
+        } else if (this.ytReady && this.ytPlayer) {
+          try {
+            if (this.isMuted) {
+              this.ytPlayer.pauseVideo();
+            } else {
+              this.ytPlayer.unMute();
+              this.ytPlayer.setVolume(70);
+              this.ytPlayer.playVideo();
+            }
+          } catch {}
         }
         this.updateUI();
       }
