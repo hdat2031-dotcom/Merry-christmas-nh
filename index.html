@@ -487,24 +487,24 @@
         right: auto;
         left: 50%;
         top: auto;
-        bottom: 70px;
+        bottom: 86px;
         transform: translateX(-50%);
         width: min(94vw, 420px);
         text-align: center;
         background: linear-gradient(180deg, rgba(7, 3, 10, 0) 0%, rgba(7, 3, 10, 0.52) 18%, rgba(7, 3, 10, 0.78) 100%);
-        padding: 8px 14px 10px;
+        padding: 6px 14px 8px;
         border-radius: 16px;
       }
 
       .greeting-title {
-        font-size: clamp(28px, 7.8vw, 40px);
-        margin-bottom: 6px;
+        font-size: clamp(26px, 7.2vw, 36px);
+        margin-bottom: 4px;
       }
 
       .greeting-lines {
-        gap: 3px;
-        font-size: clamp(11.5px, 3.05vw, 13.5px);
-        line-height: 1.42;
+        gap: 2.5px;
+        font-size: clamp(11px, 2.95vw, 13px);
+        line-height: 1.38;
       }
 
       #controls {
@@ -527,7 +527,7 @@
       #gift-hint {
         left: 12px;
         right: 12px;
-        bottom: 48px;
+        bottom: 62px;
         text-align: center;
         font-size: 11px;
       }
@@ -2561,7 +2561,7 @@
 
     function getStage4TreeOffset() {
       const portrait = window.innerHeight > window.innerWidth || window.innerWidth <= 820;
-      return portrait ? { x: 0, y: 2.95, z: -4.4 } : { x: -4.15, y: 0.15, z: 0 };
+      return portrait ? { x: 0, y: 3.15, z: -4.75 } : { x: -4.15, y: 0.15, z: 0 };
     }
 
     function smootherstep(x) {
